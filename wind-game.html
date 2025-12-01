@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>呼呼小幫手 - 快樂吹風機</title>
+    <style>
+        /* 基礎設定 */
+        :root {
+            --primary-blue: #87CEEB;
+            --soft-yellow: #FFFACD;
+            --active-green: #98FB98;
+            --bg-color: #F0F8FF;
+            
+            /* --- 小吹顏色變數 (預設黃色) --- */
+            --blower-main: #FFD700;
+            --blower-border: #FFA500;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+        }
+
+        /* UI 容器 */
+        #game-container {
+            width: 95vw;
+            max-width: 600px;
+            height: 90vh;
+            background: white;
+            border-radius: 25px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* 導航列 */
+        .navbar {
+            height: 60px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            background: var(--primary-blue);
+        }
+
+        .home-btn {
+            font-size: 24px;
+            cursor: pointer;
+            background: white;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        /* 主要遊戲區 */
+        #stage-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            background: radial-gradient(circle, #fff 0%, #eef 100%);
+        }
+
+        /* 小吹 (主角) */
+        #blower-character {
+            width: 180px;
+            height: 180px;
+            position: relative;
+            transition: transform 0.2s, filter 0.3s;
+            cursor: pointer;
+            z-index: 10;
+        }
+
+        /* 共用的小吹樣式類別 */
+        .blower-body {
+            width: 140px;
+            height: 100px;
+            background: var(--blower-main);
+            border-radius: 50px 20px 20px 50px;
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            border: 4px solid var(--blower-border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.3s, border-color 0.3s;
+        }
+
+        .blower-handle {
+            width: 40px;
+            height: 80px;
+            background: var(--blower-main);
+            position: absolute;
+            bottom: 0px;
+            left: 50px;
+            border-radius: 0 0 20px 20px;
+            border: 4px solid var(--blower-border);
+            z-index: -1;
+            transition: background 0.3s, border-color 0.3s;
+        }
+
+        .blower-face {
+            position: relative;
+            width: 100%;
+            text-align: center;
+        }
+
+        .eyes {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+        }
+
+        .eye {
+            width: 15px;
+            height: 15px;
+            background: #333;
+            border-radius: 50%;
+            animation: blink 4s infinite;
+        }
+
+        .mouth {
+            width: 20px;
+            height: 10px;
+            border-bottom: 3px solid #333;
+            border-radius: 0 0 10px 10px;
+            margin: 5px auto 0;
+            transition: all 0.2s;
+        }
+
+        .wind-effect {
+            position: absolute;
+            right: -50px;
+            top: 40px;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* 動畫 Keyframes */
+        @keyframes blink {
+            0%, 96%, 100% { transform: scaleY(1); }
+            98% { transform: scaleY(0.1); }
+        }
+
+        @keyframes shake {
+            0% { transform: rotate(0deg); }
+            25% { transform: rotate(5deg); }
+            75% { transform: rotate(-5deg); }
+            100% { transform: rotate(0deg); }
+        }
+
+        @keyframes vibrate {
+            0% { transform: translate(0, 0); }
+            20% { transform: translate(-2px, 2px); }
+            40% { transform: translate(-2px, -2px); }
+            60% { transform: translate(2px, 2px); }
+            80% { transform: translate(2px, -2px); }
+            100% { transform: translate(0, 0); }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* 互動控制區 */
+        #controls-area {
+            height: 180px;
+            background: white;
+            border-top: 5px solid #f0f0f0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+            gap: 15px;
+        }
+
+        .game-btn {
+            background: var(--primary-blue);
+            border: none;
+            border-radius: 20px;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            padding: 15px 30px;
+            box-shadow: 0 6px 0 #5f9ea0;
+            transition: all 0.1s;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-width: 100px;
+        }
+
+        .game-btn:active, .game-btn.pressed {
+            transform: translateY(6px);
+            box-shadow: 0 0 0 #5f9ea0;
+            background: var(--active-green);
+        }
+
+        /* --- 小狗/動物救援 (階段4 & 5) 共用 --- */
+        #rescue-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            width: 100%;
+            height: 350px;
+        }
+
+        .animal-container {
+            width: 170px;
+            height: 200px;
+            position: relative;
+            z-index: 5; 
+            margin-top: 50px;
+        }
+
+        .css-animal {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: filter 0.3s, transform 0.5s;
+        }
+
+        .css-animal.wet {
+            filter: drop-shadow(0 0 15px rgba(0, 100, 255, 0.6));
+        }
+
+        .css-animal.celebrating {
+            animation: jump-celebrate 1s ease-in-out infinite;
+        }
+
+        @keyframes jump-celebrate {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            25% { transform: translateY(-30px) rotate(-5deg); }
+            50% { transform: translateY(0) rotate(0deg); }
+            75% { transform: translateY(-15px) rotate(5deg); }
+        }
+
+        /* --- 小狗樣式 --- */
+        .puppy-body {
+            width: 100px;
+            height: 70px;
+            background: #C4A484; 
+            border-radius: 50% / 60px 60px 20px 20px;
+            position: absolute;
+            top: 70px; 
+            left: 35px;
+            z-index: 2;
+        }
+        .puppy-tail {
+            width: 15px;
+            height: 40px;
+            background: #8B4513;
+            border-radius: 50%;
+            position: absolute;
+            top: 75px;
+            left: 130px;
+            animation: tail-wag 0.3s infinite alternate;
+            transform-origin: 0 35px;
+            z-index: 1;
+        }
+        @keyframes tail-wag {
+            from { transform: rotate(10deg); }
+            to { transform: rotate(30deg); }
+        }
+        .puppy-leg {
+            width: 20px;
+            height: 50px;
+            background: #8B4513; 
+            border-radius: 0 0 10px 10px;
+            position: absolute;
+            top: 130px; 
+            z-index: 3;
+        }
+        .puppy-leg.front-left { left: 40px; }
+        .puppy-leg.front-right { left: 95px; }
+        .puppy-leg.back-left { left: 120px; height: 40px; }
+        .puppy-leg.back-right { left: 65px; height: 40px; opacity: 0.7; z-index: 1;}
+        .puppy-head {
+            width: 90px;
+            height: 90px;
+            background: #C4A484; 
+            border-radius: 50%;
+            position: absolute;
+            top: 0;
+            left: 40px;
+            z-index: 4;
+        }
+        .puppy-ear {
+            width: 35px;
+            height: 60px;
+            background: #8B4513;
+            border-radius: 50% 50% 0 0;
+            position: absolute;
+            top: -20px;
+            z-index: 3;
+        }
+        .puppy-ear.left { left: 30px; transform: rotate(-25deg); }
+        .puppy-ear.right { right: 30px; transform: rotate(25deg); }
+        .puppy-face-white {
+            width: 60px;
+            height: 60px;
+            background: #fff;
+            border-radius: 50%;
+            position: absolute;
+            bottom: 5px;
+            left: 15px;
+        }
+        .puppy-eye {
+            width: 12px;
+            height: 12px;
+            background: #333;
+            border-radius: 50%;
+            position: absolute;
+            top: 25px;
+        }
+        .puppy-eye.left { left: 28px; }
+        .puppy-eye.right { right: 28px; }
+        .puppy-nose {
+            width: 14px;
+            height: 10px;
+            background: #333;
+            border-radius: 50%;
+            position: absolute;
+            bottom: 28px;
+            left: 38px;
+        }
+        .puppy-mouth-happy {
+            width: 24px;
+            height: 12px;
+            border-bottom: 3px solid #333;
+            border-radius: 0 0 15px 15px;
+            position: absolute;
+            bottom: 10px;
+            left: 33px;
+            transition: opacity 0.3s;
+        }
+
+        /* --- 5關：小熊樣式 --- */
+        .bear-body {
+            width: 110px;
+            height: 130px;
+            background: #8B4513; /* 馬鞍棕 */
+            border-radius: 50px 50px 40px 40px;
+            position: absolute;
+            /* 調整：小熊位置上移 */
+            top: 20px; 
+            left: 30px;
+            z-index: 2;
+        }
+        .bear-head {
+            width: 100px;
+            height: 90px;
+            background: #8B4513;
+            border-radius: 50% 50% 40% 40%;
+            position: absolute;
+            top: -10px; left: 5px;
+            z-index: 5;
+        }
+        .bear-ear {
+            width: 30px; height: 30px;
+            background: #8B4513;
+            border-radius: 50%;
+            position: absolute;
+            top: -5px;
+            z-index: 1;
+        }
+        .bear-ear.left { left: 0; }
+        .bear-ear.right { right: 0; }
+        .bear-inner-ear {
+            width: 15px; height: 15px;
+            background: #D2691E;
+            border-radius: 50%;
+            position: absolute;
+            top: 5px; left: 7px;
+        }
+        .bear-muzzle {
+            width: 40px; height: 30px;
+            background: #F4A460;
+            border-radius: 50%;
+            position: absolute;
+            bottom: 15px; left: 30px;
+        }
+        .bear-nose {
+            width: 15px; height: 10px;
+            background: #000;
+            border-radius: 50%;
+            position: absolute;
+            top: 5px; left: 12px;
+        }
+        .bear-eye {
+            width: 10px; height: 10px;
+            background: #000;
+            border-radius: 50%;
+            position: absolute;
+            top: 30px;
+        }
+        .bear-eye.left { left: 25px; }
+        .bear-eye.right { right: 25px; }
+        .bear-arm {
+            width: 30px; height: 60px;
+            background: #8B4513;
+            border-radius: 15px;
+            position: absolute;
+            top: 50px;
+            z-index: 3;
+        }
+        .bear-arm.left { left: -10px; transform: rotate(20deg); }
+        .bear-arm.right { right: -10px; transform: rotate(-20deg); }
+        .bear-leg {
+            width: 35px; height: 40px;
+            background: #8B4513;
+            border-radius: 0 0 15px 15px;
+            position: absolute;
+            bottom: -30px;
+            z-index: 1;
+        }
+        .bear-leg.left { left: 15px; }
+        .bear-leg.right { right: 15px; }
+
+        /* --- 5關：小雞樣式 --- */
+        .chick-body {
+            width: 120px;
+            height: 120px;
+            background: #FFD700; /* 金黃色 */
+            border-radius: 50%;
+            position: absolute;
+            top: 40px; left: 25px;
+            z-index: 5;
+        }
+        .chick-eye {
+            width: 12px; height: 12px;
+            background: #000;
+            border-radius: 50%;
+            position: absolute;
+            top: 40px;
+        }
+        .chick-eye.left { left: 30px; }
+        .chick-eye.right { right: 30px; }
+        .chick-beak {
+            width: 0; height: 0;
+            border-left: 10px solid transparent;
+            border-right: 10px solid transparent;
+            border-top: 15px solid #FF8C00;
+            position: absolute;
+            top: 55px; left: 50px;
+            border-radius: 5px;
+        }
+        .chick-wing {
+            width: 40px; height: 30px;
+            background: #FFC125;
+            border-radius: 50% 50% 0 0;
+            position: absolute;
+            top: 60px;
+        }
+        .chick-wing.left { left: -10px; transform: rotate(-20deg); }
+        .chick-wing.right { right: -10px; transform: rotate(20deg); }
+        
+        /* 調整：明確分開兩隻腳 */
+        .chick-leg {
+            width: 8px; height: 30px;
+            background: #FF8C00;
+            position: absolute;
+            bottom: -20px;
+        }
+        .chick-leg.left { left: 35px; }  /* 左腳 */
+        .chick-leg.right { right: 35px; } /* 右腳 */
+        
+        .chick-foot {
+            width: 20px; height: 8px;
+            background: #FF8C00;
+            position: absolute;
+            bottom: 0; left: -6px;
+            border-radius: 5px;
+        }
+        .chick-hair {
+            width: 20px; height: 20px;
+            background: #FFD700;
+            border-radius: 50% 50% 0 0;
+            position: absolute;
+            top: -10px; left: 50px;
+            transform: rotate(-10deg);
+        }
+
+        /* --- 動物選擇頁面 --- */
+        #animal-selection-container {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+        .selection-row {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+        }
+        .animal-select-btn {
+            width: 120px;
+            height: 120px;
+            border-radius: 20px;
+            border: 4px solid var(--primary-blue);
+            background: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .animal-select-btn:active {
+            transform: scale(0.95);
+            background: #f0f8ff;
+        }
+        .animal-icon {
+            font-size: 50px;
+            margin-bottom: 10px;
+        }
+        .animal-name {
+            font-size: 18px;
+            font-weight: bold;
+            color: #555;
+        }
+
+        .animal-love {
+            position: absolute;
+            top: -50px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 40px;
+            opacity: 0;
+            transition: opacity 0.5s;
+            z-index: 10;
+        }
+        .css-animal.celebrating .animal-love {
+            opacity: 1;
+            animation: float-love 1s infinite alternate;
+        }
+        @keyframes float-love {
+            from { transform: translateX(-50%) translateY(0); }
+            to { transform: translateX(-50%) translateY(-10px); }
+        }
+
+        /* 進度條 */
+        .dry-bar {
+            width: 200px;
+            height: 20px;
+            background: #ddd;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 2px solid #bbb;
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .dry-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
+            transition: width 0.2s;
+        }
+
+        /* 歡迎/結束 畫面 */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255,255,255,0.95);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .title-text {
+            font-size: 28px;
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        /* --- 顏色選擇器樣式 --- */
+        .color-selector {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .color-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            cursor: pointer;
+            transition: transform 0.2s;
+            position: relative;
+        }
+
+        .color-btn:active, .color-btn.selected {
+            transform: scale(1.2);
+            border-color: #555;
+        }
+
+        .color-btn[data-color="yellow"] { background: #FFD700; }
+        .color-btn[data-color="pink"] { background: #FFB6C1; }
+        .color-btn[data-color="blue"] { background: #87CEEB; }
+        .color-btn[data-color="purple"] { background: #DDA0DD; }
+
+        .start-btn {
+            font-size: 30px;
+            padding: 20px 50px;
+            background: #FF6347;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            box-shadow: 0 5px 15px rgba(255, 99, 71, 0.4);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .hidden { display: none !important; }
+
+        #instruction-text {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            text-align: center;
+            font-size: 20px;
+            color: #555;
+            pointer-events: none;
+        }
+        
+        .bubble {
+            position: absolute;
+            background: rgba(135, 206, 250, 0.5);
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.8);
+            box-shadow: inset 0 0 5px rgba(255, 255, 255, 0.5), 0 0 10px rgba(135, 206, 250, 0.8);
+            transition: top 2s ease-in, left 2s ease-in, opacity 0.5s;
+            pointer-events: none;
+        }
+
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #f00;
+            animation: fall 3s linear forwards;
+        }
+        @keyframes fall {
+            to { transform: translateY(100vh) rotate(720deg); }
+        }
+        
+        /* 慶祝時的容器 (通用) */
+        .celebration-container-wrapper {
+            position: relative;
+            transform: scale(1.5);
+            margin-top: 50px;
+            margin-bottom: 40px; 
+            animation: jump-celebrate 1s ease-in-out infinite;
+        }
+        .celebration-container-wrapper .animal-container {
+             margin-top: 0;
+        }
+        
+        /* --- 新增：首頁預覽小吹樣式 --- */
+        .preview-wrapper {
+            position: relative;
+            width: 180px;
+            height: 180px;
+            /* 縮放以適應首頁 */
+            transform: scale(0.8);
+            margin-bottom: 10px;
+        }
+
+    </style>
+</head>
+<body>
+
+<audio id="bgm" loop>
+    <source src="Childrens Music  Happy Upbeat Music Instrumental Music For Kids.mp3" type="audio/mpeg">
+    Your browser does not support the audio element.
+</audio>
+
+<div id="game-container">
+    <div class="navbar">
+        <div class="home-btn" onclick="game.resetGame()">🏠</div>
+        <div style="font-size: 14px; color: white; background: rgba(0,0,0,0.1); padding: 5px 10px; border-radius: 10px;" id="level-indicator">準備開始</div>
+        <div class="home-btn" style="font-size: 16px;" onclick="game.toggleSettings()">⚙️</div>
+    </div>
+
+    <div id="stage-area">
+        <div id="instruction-text">點擊按鈕開始</div>
+        
+        <div id="blower-character">
+            <div class="wind-effect" id="wind-visual">
+                <svg width="60" height="40" viewBox="0 0 60 40">
+                    <path d="M0,10 L40,10" stroke="#87CEEB" stroke-width="4" stroke-linecap="round" stroke-dasharray="10 5" />
+                    <path d="M10,20 L50,20" stroke="#87CEEB" stroke-width="4" stroke-linecap="round" stroke-dasharray="8 4" />
+                    <path d="M5,30 L45,30" stroke="#87CEEB" stroke-width="4" stroke-linecap="round" stroke-dasharray="12 6" />
+                </svg>
+            </div>
+            <div class="blower-handle"></div>
+            <div class="blower-body">
+                <div class="blower-face">
+                    <div class="eyes">
+                        <div class="eye"></div>
+                        <div class="eye"></div>
+                    </div>
+                    <div class="mouth" id="blower-mouth"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="bubbles-container" class="hidden" style="width:100%; height:100%; position:absolute; top:0; pointer-events:none;"></div>
+
+        <div id="animal-selection-container" class="hidden">
+            <div class="selection-row">
+                <div class="animal-select-btn" onclick="game.startLevel5Gameplay('bear')">
+                    <div class="animal-icon">🐻</div>
+                    <div class="animal-name">小熊</div>
+                </div>
+                <div class="animal-select-btn" onclick="game.startLevel5Gameplay('chick')">
+                    <div class="animal-icon">🐤</div>
+                    <div class="animal-name">小雞</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="rescue-container" class="hidden">
+            
+            <div class="animal-container" id="puppy-structure">
+                <div class="css-animal wet" id="css-puppy">
+                    <div class="animal-love">💖</div> 
+                    <div class="puppy-body"></div>
+                    <div class="puppy-tail"></div>
+                    <div class="puppy-ear left"></div>
+                    <div class="puppy-ear right"></div>
+                    <div class="puppy-head">
+                        <div class="puppy-face-white"></div>
+                        <div class="puppy-eye left"></div>
+                        <div class="puppy-eye right"></div>
+                        <div class="puppy-nose"></div>
+                        <div class="puppy-mouth-happy"></div>
+                    </div>
+                    <div class="puppy-leg front-left"></div>
+                    <div class="puppy-leg front-right"></div>
+                    <div class="puppy-leg back-left"></div>
+                    <div class="puppy-leg back-right"></div>
+                </div>
+            </div>
+
+            <div class="animal-container hidden" id="bear-structure">
+                <div class="css-animal wet" id="css-bear">
+                    <div class="animal-love">💖</div>
+                    <div class="bear-body">
+                         <div class="bear-arm left"></div>
+                         <div class="bear-arm right"></div>
+                         <div class="bear-leg left"></div>
+                         <div class="bear-leg right"></div>
+                         <div class="bear-head">
+                            <div class="bear-ear left"><div class="bear-inner-ear"></div></div>
+                            <div class="bear-ear right"><div class="bear-inner-ear"></div></div>
+                            <div class="bear-eye left"></div>
+                            <div class="bear-eye right"></div>
+                            <div class="bear-muzzle">
+                                <div class="bear-nose"></div>
+                                <div class="mouth" style="width:10px; border-bottom:2px solid #000; margin-top:20px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="animal-container hidden" id="chick-structure">
+                <div class="css-animal wet" id="css-chick">
+                    <div class="animal-love">💖</div>
+                    <div class="chick-body">
+                        <div class="chick-hair"></div>
+                        <div class="chick-wing left"></div>
+                        <div class="chick-wing right"></div>
+                        <div class="chick-eye left"></div>
+                        <div class="chick-eye right"></div>
+                        <div class="chick-beak"></div>
+                        <div class="chick-leg left"><div class="chick-foot"></div></div>
+                        <div class="chick-leg right"><div class="chick-foot"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dry-bar"><div class="dry-fill" id="dry-fill"></div></div>
+        </div>
+    </div>
+
+    <div id="controls-area">
+        </div>
+
+    <div id="start-overlay" class="overlay">
+        <div class="preview-wrapper">
+            <div class="blower-handle"></div>
+            <div class="blower-body">
+                <div class="blower-face">
+                    <div class="eyes">
+                        <div class="eye"></div>
+                        <div class="eye"></div>
+                    </div>
+                    <div class="mouth" style="border-radius: 0 0 10px 10px; width: 20px;"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="title-text">呼呼小幫手</div>
+        
+        <p style="margin-bottom:10px; color:#666;">選擇小吹的顏色：</p>
+        <div class="color-selector">
+            <div class="color-btn selected" data-color="yellow" onclick="game.setColor('yellow')"></div>
+            <div class="color-btn" data-color="pink" onclick="game.setColor('pink')"></div>
+            <div class="color-btn" data-color="blue" onclick="game.setColor('blue')"></div>
+            <div class="color-btn" data-color="purple" onclick="game.setColor('purple')"></div>
+        </div>
+
+        <button class="start-btn" onclick="game.startGame()">開始遊戲</button>
+        <p style="margin-top:20px; font-size:14px; color:#888;">請開啟喇叭音量</p>
+    </div>
+
+    <div id="level-complete-overlay" class="overlay hidden">
+        <div id="success-visual">
+            <div class="generic-visual" style="font-size: 80px; margin-bottom: 20px;">🌟</div>
+            
+            <div id="celebration-wrapper" class="celebration-container-wrapper hidden">
+                </div>
+        </div>
+        
+        <div class="title-text" id="success-msg">好棒！</div>
+        <button class="game-btn" onclick="game.nextLevel()">下一關 ➡️</button>
+    </div>
+</div>
+
+<script>
+    /* 音效引擎 - 使用 Web Audio API */
+    class AudioEngine {
+        constructor() {
+            this.ctx = null;
+            this.masterGain = null;
+            this.oscillators = [];
+        }
+
+        init() {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioContext();
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.connect(this.ctx.destination);
+            this.masterGain.gain.value = 0.5; 
+        }
+
+        playCuteSound(type) {
+            if (!this.ctx) this.init();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+
+            const now = this.ctx.currentTime;
+            
+            if (type === 'wake') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.linearRampToValueAtTime(600, now + 0.3);
+                gain.gain.setValueAtTime(0, now);
+                gain.gain.linearRampToValueAtTime(0.5, now + 0.1);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'yay') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.linearRampToValueAtTime(800, now + 0.1);
+                osc.frequency.linearRampToValueAtTime(600, now + 0.2);
+                osc.frequency.linearRampToValueAtTime(1000, now + 0.4);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            }
+        }
+
+        createContinuousSound(type) {
+            if (!this.ctx) this.init();
+            const bufferSize = this.ctx.sampleRate * 2;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) { data[i] = Math.random() * 2 - 1; }
+
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+            noise.loop = true;
+            const filter = this.ctx.createBiquadFilter();
+            const gain = this.ctx.createGain();
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.masterGain);
+            gain.gain.value = 0;
+
+            if (type === 'gentle_wind') {
+                filter.type = 'lowpass';
+                filter.frequency.value = 400; 
+                return { source: noise, gain: gain, filter: filter, maxVol: 0.3 };
+            } else if (type === 'motor_low') {
+                filter.type = 'lowpass';
+                filter.frequency.value = 800;
+                const osc = this.ctx.createOscillator();
+                osc.type = 'sawtooth';
+                osc.frequency.value = 50;
+                const oscGain = this.ctx.createGain();
+                oscGain.gain.value = 0.05;
+                osc.connect(oscGain);
+                oscGain.connect(gain);
+                osc.start();
+                return { source: noise, gain: gain, filter: filter, maxVol: 0.2, osc: osc };
+            } else if (type === 'motor_high') {
+                filter.type = 'lowpass';
+                filter.frequency.value = 2000;
+                const osc = this.ctx.createOscillator();
+                osc.type = 'sawtooth';
+                osc.frequency.value = 100;
+                const oscGain = this.ctx.createGain();
+                oscGain.gain.value = 0.1;
+                osc.connect(oscGain);
+                oscGain.connect(gain);
+                osc.start();
+                return { source: noise, gain: gain, filter: filter, maxVol: 0.4, osc: osc };
+            }
+        }
+    }
+
+    /* 遊戲主邏輯 */
+    class Game {
+        constructor() {
+            this.audio = new AudioEngine();
+            this.level = 0;
+            this.isBlowing = false;
+            this.currentSound = null;
+            this.dryness = 0;
+            this.speech = window.speechSynthesis; 
+            this.selectedAnimal = null; // 第5關選擇的動物
+            
+            this.dom = {
+                stage: document.getElementById('stage-area'),
+                character: document.getElementById('blower-character'),
+                controls: document.getElementById('controls-area'),
+                instruction: document.getElementById('instruction-text'),
+                bubbles: document.getElementById('bubbles-container'),
+                rescue: document.getElementById('rescue-container'),
+                levelIndicator: document.getElementById('level-indicator'),
+                mouth: document.getElementById('blower-mouth'),
+                windVisual: document.getElementById('wind-visual'),
+                // 新增元素引用
+                animalSelection: document.getElementById('animal-selection-container'),
+                puppyStructure: document.getElementById('puppy-structure'),
+                bearStructure: document.getElementById('bear-structure'),
+                chickStructure: document.getElementById('chick-structure')
+            };
+
+            this.settings = { maxVolume: 1.0 };
+            
+            // 定義顏色主題
+            this.colorThemes = {
+                yellow: { main: '#FFD700', border: '#FFA500' },
+                pink:   { main: '#FFB6C1', border: '#FF69B4' },
+                blue:   { main: '#87CEEB', border: '#4682B4' },
+                purple: { main: '#DDA0DD', border: '#BA55D3' }
+            };
+        }
+
+        // 設定顏色功能
+        setColor(colorName) {
+            const theme = this.colorThemes[colorName];
+            if (theme) {
+                document.documentElement.style.setProperty('--blower-main', theme.main);
+                document.documentElement.style.setProperty('--blower-border', theme.border);
+                
+                // 更新按鈕視覺狀態
+                document.querySelectorAll('.color-btn').forEach(btn => {
+                    btn.classList.remove('selected');
+                    if(btn.dataset.color === colorName) btn.classList.add('selected');
+                });
+            }
+        }
+
+        // 朗讀功能
+        speak(text) {
+            if (this.speech.speaking) {
+                this.speech.cancel();
+            }
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'zh-HK'; 
+            utterance.rate = 0.9; 
+            this.speech.speak(utterance);
+        }
+
+        startGame() {
+            this.audio.init();
+            document.getElementById('start-overlay').classList.add('hidden');
+            
+            // 播放背景音樂
+            const bgm = document.getElementById('bgm');
+            bgm.volume = 0.025; // 設定音量為 2.5%
+            bgm.play().catch(error => console.log("背景音樂播放失敗(可能是瀏覽器限制):", error));
+            
+            this.startLevel1();
+        }
+
+        resetGame() {
+            this.level = 0;
+            this.selectedAnimal = null;
+            this.speech.cancel(); 
+            document.getElementById('start-overlay').classList.remove('hidden');
+            document.getElementById('level-complete-overlay').classList.add('hidden');
+            this.stopSound();
+            this.resetStage();
+        }
+
+        toggleSettings() {
+            const v = prompt("設定最大音量 (0.1 - 1.0):", this.settings.maxVolume);
+            if (v) {
+                this.settings.maxVolume = Math.min(Math.max(parseFloat(v), 0.1), 1.0);
+                if(this.audio.masterGain) this.audio.masterGain.gain.value = this.settings.maxVolume * 0.5;
+            }
+        }
+
+        nextLevel() {
+            document.getElementById('level-complete-overlay').classList.add('hidden');
+            this.level++;
+            if (this.level === 2) this.startLevel2();
+            else if (this.level === 3) this.startLevel3();
+            else if (this.level === 4) this.startLevel4();
+            else if (this.level === 5) this.startLevel5Selection(); // 進入第5關選擇
+            else this.resetGame();
+        }
+
+        resetStage() {
+            this.dom.instruction.classList.remove('hidden');
+            this.dom.character.style.transform = '';
+            this.dom.character.style.filter = '';
+            this.dom.character.style.position = '';
+            this.dom.character.style.left = '';
+            this.dom.character.style.top = '';
+            this.dom.character.classList.remove('hidden'); 
+            
+            this.dom.bubbles.classList.add('hidden');
+            this.dom.rescue.classList.add('hidden');
+            this.dom.animalSelection.classList.add('hidden'); // 隱藏選擇區
+            
+            // 重置所有動物顯示
+            this.dom.puppyStructure.classList.add('hidden');
+            this.dom.bearStructure.classList.add('hidden');
+            this.dom.chickStructure.classList.add('hidden');
+
+            this.dom.windVisual.style.opacity = 0;
+            this.dom.controls.innerHTML = '';
+            this.dom.controls.classList.remove('hidden'); 
+            this.dom.bubbles.innerHTML = '';
+            this.stopSound();
+            if(this.dryingInterval) clearInterval(this.dryingInterval);
+        }
+
+        // --- 階段 1: 叫醒小吹 ---
+        startLevel1() {
+            this.resetStage();
+            this.level = 1;
+            this.dom.controls.classList.add('hidden'); 
+            this.dom.levelIndicator.innerText = "第一關：叫醒小吹";
+            const instruction = "點一點，叫醒小吹！";
+            this.dom.instruction.innerText = instruction;
+            this.speak(instruction); 
+            
+            this.dom.mouth.style.borderRadius = "50%";
+            this.dom.mouth.style.width = "10px";
+            this.dom.character.style.transform = "rotate(90deg) scale(0.9)";
+            this.dom.character.style.opacity = "0.7";
+            
+            const wakeUpHandler = () => {
+                this.audio.playCuteSound('wake');
+                this.dom.character.style.transition = "all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)";
+                this.dom.character.style.transform = "rotate(0deg) scale(1)";
+                this.dom.character.style.opacity = "1";
+                this.dom.mouth.style.borderRadius = "0 0 10px 10px";
+                this.dom.mouth.style.width = "20px";
+                
+                this.dom.instruction.innerText = "小吹起床了！";
+                this.speak("小吹起床了！");
+                this.dom.character.removeEventListener('click', wakeUpHandler);
+                setTimeout(() => this.showSuccess("小吹醒來了！"), 1000);
+            };
+            this.dom.character.addEventListener('click', wakeUpHandler);
+        }
+
+        // --- 階段 2: 神奇的風 ---
+        startLevel2() {
+            this.resetStage();
+            this.level = 2;
+            this.dom.levelIndicator.innerText = "第二關：神奇的風";
+            const instruction = "按住按鈕吹泡泡";
+            this.dom.instruction.innerText = instruction;
+            this.speak(instruction); 
+            this.dom.bubbles.classList.remove('hidden');
+
+            for(let i=0; i<15; i++) {
+                const b = document.createElement('div');
+                b.className = 'bubble';
+                b.style.width = Math.random()*30 + 10 + 'px';
+                b.style.height = b.style.width;
+                b.style.left = Math.random()*80 + 10 + '%';
+                b.style.top = Math.random()*80 + 10 + '%';
+                this.dom.bubbles.appendChild(b);
+            }
+
+            const btn = document.createElement('button');
+            btn.className = 'game-btn';
+            btn.innerHTML = '🌬️ 吹氣';
+            btn.style.width = "200px";
+            
+            const startWind = () => {
+                if(this.isBlowing) return;
+                this.isBlowing = true;
+                btn.classList.add('pressed');
+                this.playSound('gentle_wind');
+                
+                this.dom.mouth.style.width = "10px"; 
+                this.dom.mouth.style.borderRadius = "50%";
+                this.dom.windVisual.style.opacity = 1;
+                this.dom.character.style.animation = "float 1s infinite ease-in-out";
+
+                const bubbles = document.querySelectorAll('.bubble');
+                bubbles.forEach(b => {
+                    b.style.transition = "top 2s ease-in, left 2s ease-in, opacity 0.5s";
+                    b.style.top = "-100px";
+                    b.style.left = (parseFloat(b.style.left) + (Math.random()*20 - 10)) + '%';
+                    b.style.opacity = 0.5;
+                });
+
+                setTimeout(() => {
+                    if(this.level === 2 && this.isBlowing) {
+                        this.stopSound();
+                        this.showSuccess("泡泡飛走了！");
+                    }
+                }, 2500);
+            };
+
+            const stopWind = () => {
+                this.isBlowing = false;
+                btn.classList.remove('pressed');
+                this.stopSound();
+                this.dom.mouth.style.width = "20px";
+                this.dom.mouth.style.borderRadius = "0 0 10px 10px";
+                this.dom.windVisual.style.opacity = 0;
+                this.dom.character.style.animation = "";
+            };
+
+            this.bindButtonEvents(btn, startWind, stopWind);
+            this.dom.controls.appendChild(btn);
+        }
+
+        // --- 階段 3: 聲音魔法師 ---
+        startLevel3() {
+            this.resetStage();
+            this.level = 3;
+            this.dom.levelIndicator.innerText = "第三關：聲音魔法師";
+            const instruction = "按住按鈕聽聲音，放開就停止";
+            this.dom.instruction.innerText = instruction;
+            this.speak(instruction); 
+
+            const levels = [
+                { id: 'low', text: '🐜 小聲', type: 'motor_low', vol: 0.5 },
+                { id: 'high', text: '🐘 大聲', type: 'motor_high', vol: 1.0 }
+            ];
+            let playedCount = 0;
+
+            levels.forEach(lvl => {
+                const btn = document.createElement('button');
+                btn.className = 'game-btn';
+                btn.innerText = lvl.text;
+                
+                const start = () => {
+                    if(this.isBlowing) return;
+                    this.isBlowing = true;
+                    btn.classList.add('pressed');
+                    this.playSound(lvl.type, lvl.vol);
+                    this.dom.windVisual.style.opacity = 1;
+                    if(lvl.id === 'low') {
+                        this.dom.character.style.animation = "vibrate 0.5s infinite";
+                    } else {
+                        this.dom.character.style.animation = "shake 0.2s infinite";
+                        this.dom.character.style.transform = "scale(1.1)";
+                    }
+                };
+
+                const stop = () => {
+                    this.isBlowing = false;
+                    btn.classList.remove('pressed');
+                    this.stopSound();
+                    this.dom.windVisual.style.opacity = 0;
+                    this.dom.character.style.animation = "";
+                    this.dom.character.style.transform = "";
+                    playedCount++;
+                    if(playedCount >= 3) {
+                        setTimeout(() => this.showSuccess("你是聲音魔法師！"), 500);
+                        playedCount = -100;
+                    }
+                };
+                this.bindButtonEvents(btn, start, stop);
+                this.dom.controls.appendChild(btn);
+            });
+        }
+
+        // --- 階段 4: 小小救援隊 (小狗) ---
+        startLevel4() {
+            this.resetStage();
+            this.level = 4;
+            this.dom.levelIndicator.innerText = "第四關：小小救援隊";
+            this.dom.instruction.classList.add('hidden'); 
+            this.speak("幫小狗吹乾身體"); 
+            
+            // 顯示小狗
+            this.dom.puppyStructure.classList.remove('hidden');
+            
+            this.setupRescueLevel(document.getElementById('css-puppy'), "小狗好舒服！謝謝你！");
+        }
+
+        // --- 階段 5: 選擇與救援 ---
+        startLevel5Selection() {
+            this.resetStage();
+            this.level = 5;
+            this.dom.levelIndicator.innerText = "第五關：你想幫助誰？";
+            this.dom.controls.classList.add('hidden'); // 選擇時不需要下方按鈕
+            
+            const instruction = "請選擇一個動物好朋友";
+            this.dom.instruction.innerText = instruction;
+            this.speak(instruction);
+            
+            this.dom.animalSelection.classList.remove('hidden');
+            this.dom.character.classList.add('hidden'); // 選擇時暫時隱藏小吹
+        }
+
+        startLevel5Gameplay(animalType) {
+            this.selectedAnimal = animalType;
+            this.dom.animalSelection.classList.add('hidden');
+            this.dom.controls.classList.remove('hidden');
+            this.dom.character.classList.remove('hidden');
+            
+            // --- 修改處：進入遊戲畫面時，隱藏「請選擇一個動物好朋友」的文字 ---
+            this.dom.instruction.classList.add('hidden');
+            
+            let targetElement, targetName, successMsg;
+            
+            if (animalType === 'bear') {
+                targetElement = document.getElementById('css-bear');
+                this.dom.bearStructure.classList.remove('hidden');
+                targetName = "小熊";
+            } else {
+                targetElement = document.getElementById('css-chick');
+                this.dom.chickStructure.classList.remove('hidden');
+                targetName = "小雞";
+            }
+            
+            successMsg = `${targetName}好舒服！謝謝你！`;
+            this.speak(`幫${targetName}吹乾身體`);
+            
+            this.setupRescueLevel(targetElement, successMsg);
+        }
+
+        // --- 共用的救援邏輯 (Level 4 & 5) ---
+        setupRescueLevel(animalElement, successMessage) {
+            this.dom.character.classList.remove('hidden');
+            this.dom.character.style.position = 'absolute';
+            this.dom.character.style.left = '10%';
+            this.dom.character.style.top = '30%';
+            this.dom.character.style.transform = "rotate(-5deg)"; 
+            
+            this.dom.rescue.classList.remove('hidden');
+            this.dryness = 0;
+            document.getElementById('dry-fill').style.width = '0%';
+            
+            // 重置動物狀態
+            animalElement.classList.remove('celebrating'); 
+            animalElement.classList.add('wet');
+            animalElement.style.filter = ''; 
+
+            const btn = document.createElement('button');
+            btn.className = 'game-btn';
+            btn.innerHTML = '🌞 變暖和';
+            btn.style.width = "200px";
+            btn.style.background = "#FF6347";
+
+            const startRescue = () => {
+                if(this.isBlowing) return;
+                this.isBlowing = true;
+                btn.classList.add('pressed');
+                this.playSound('motor_low', 1.0);
+                
+                this.dom.windVisual.style.opacity = 1;
+                this.dom.character.style.animation = "vibrate 0.2s infinite";
+                
+                this.dryingInterval = setInterval(() => {
+                    this.dryness += 2;
+                    const fill = document.getElementById('dry-fill');
+                    fill.style.width = this.dryness + '%';
+                    
+                    const wetness = 1 - (this.dryness / 100);
+                    animalElement.style.filter = `drop-shadow(0 0 ${wetness * 15}px rgba(0, 100, 255, 0.6))`;
+
+                    if(this.dryness >= 100) {
+                        clearInterval(this.dryingInterval);
+                        
+                        animalElement.classList.remove('wet');
+                        animalElement.classList.add('celebrating');
+                        animalElement.style.filter = 'drop-shadow(0 0 10px rgba(255, 255, 0, 0.8))'; 
+                        
+                        this.stopSound();
+                        this.speak(successMessage);
+                        this.showSuccess(successMessage);
+                    }
+                }, 100);
+            };
+
+            const stopRescue = () => {
+                this.isBlowing = false;
+                btn.classList.remove('pressed');
+                this.stopSound();
+                clearInterval(this.dryingInterval);
+                this.dom.windVisual.style.opacity = 0;
+                if(!animalElement.classList.contains('celebrating')) {
+                    this.dom.character.style.animation = "";
+                }
+            };
+
+            this.bindButtonEvents(btn, startRescue, stopRescue);
+            this.dom.controls.appendChild(btn);
+        }
+
+        // --- 工具函式 ---
+        bindButtonEvents(element, startFn, stopFn) {
+            element.addEventListener('mousedown', startFn);
+            element.addEventListener('mouseup', stopFn);
+            element.addEventListener('mouseleave', stopFn);
+            element.addEventListener('touchstart', (e) => { e.preventDefault(); startFn(); });
+            element.addEventListener('touchend', (e) => { e.preventDefault(); stopFn(); });
+        }
+
+        playSound(type, volMultiplier = 1.0) {
+            if(this.currentSound) this.currentSound.source.stop();
+            const soundObj = this.audio.createContinuousSound(type);
+            soundObj.source.start();
+            soundObj.gain.gain.setValueAtTime(0, this.audio.ctx.currentTime);
+            soundObj.gain.gain.linearRampToValueAtTime(soundObj.maxVol * volMultiplier, this.audio.ctx.currentTime + 0.1);
+            this.currentSound = soundObj;
+        }
+
+        stopSound() {
+            if(this.currentSound) {
+                const now = this.audio.ctx.currentTime;
+                const s = this.currentSound;
+                s.gain.gain.cancelScheduledValues(now);
+                s.gain.gain.setValueAtTime(s.gain.gain.value, now);
+                s.gain.gain.linearRampToValueAtTime(0, now + 0.1);
+                s.source.stop(now + 0.1);
+                if(s.osc) s.osc.stop(now + 0.1);
+                this.currentSound = null;
+            }
+        }
+
+        showSuccess(msg) {
+            this.audio.playCuteSound('yay');
+            document.getElementById('success-msg').innerText = msg;
+            
+            const overlay = document.getElementById('level-complete-overlay');
+            const genericVisual = overlay.querySelector('.generic-visual');
+            const celebrationWrapper = document.getElementById('celebration-wrapper');
+            
+            // 清空舊的慶祝內容
+            celebrationWrapper.innerHTML = '';
+
+            if (this.level === 4) {
+                // 第4關固定顯示小狗
+                genericVisual.classList.add('hidden');
+                celebrationWrapper.classList.remove('hidden');
+                // 複製小狗結構到慶祝區
+                const clone = document.getElementById('puppy-structure').cloneNode(true);
+                clone.classList.remove('hidden');
+                clone.querySelector('.css-animal').classList.add('celebrating');
+                clone.querySelector('.css-animal').classList.remove('wet');
+                celebrationWrapper.appendChild(clone);
+            } else if (this.level === 5) {
+                // 第5關根據選擇顯示
+                genericVisual.classList.add('hidden');
+                celebrationWrapper.classList.remove('hidden');
+                
+                let structureId = this.selectedAnimal === 'bear' ? 'bear-structure' : 'chick-structure';
+                const clone = document.getElementById(structureId).cloneNode(true);
+                clone.classList.remove('hidden');
+                clone.querySelector('.css-animal').classList.add('celebrating');
+                clone.querySelector('.css-animal').classList.remove('wet');
+                celebrationWrapper.appendChild(clone);
+            } else {
+                genericVisual.classList.remove('hidden');
+                genericVisual.innerHTML = '🌟'; 
+                celebrationWrapper.classList.add('hidden');
+            }
+            
+            overlay.classList.remove('hidden');
+            
+            // 慶祝彩帶
+            for(let i=0; i<30; i++) {
+                const c = document.createElement('div');
+                c.className = 'confetti';
+                c.style.left = Math.random()*100 + 'vw';
+                c.style.backgroundColor = ['#f00', '#0f0', '#00f', '#ff0'][Math.floor(Math.random()*4)];
+                c.style.animationDuration = (Math.random()*2 + 1) + 's';
+                document.body.appendChild(c);
+                setTimeout(() => c.remove(), 3000);
+            }
+        }
+    }
+
+    const game = new Game();
+</script>
+</body>
+</html>
